@@ -97,6 +97,7 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         // 6. Kiem tra jti trong Redis
         String redisKey = REDIS_JTI_PREFIX + jti;
         return redisTemplate.hasKey(redisKey)
+                .flatMap(byJti -> byJti ? Mono.just(true) : isOutdatedVersion(claims))
                 .flatMap(isRevoked -> {
                     if (Boolean.TRUE.equals(isRevoked)) {
                         return unauthorized(exchange, "GATEWAY_TOKEN_REVOKED", "Access token revoked");
@@ -154,6 +155,15 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
 
         DataBuffer buffer = response.bufferFactory().wrap(bytes);
         return response.writeWith(Mono.just(buffer));
+    }
+
+    private Mono<Boolean> isOutdatedVersion(Claims claims) {
+        Number ver = claims.get("ver", Number.class);
+        long tokenVersion = ver != null ? ver.longValue() : 0L;
+        return redisTemplate.opsForValue()
+                .get("user:ver:" + claims.getSubject())
+                .map(current -> tokenVersion < Long.parseLong(current))
+                .defaultIfEmpty(false);
     }
 
     private boolean isPublicPath(String path) {
