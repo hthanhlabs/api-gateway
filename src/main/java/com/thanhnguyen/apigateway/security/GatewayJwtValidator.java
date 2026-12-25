@@ -47,12 +47,6 @@ public class GatewayJwtValidator {
     }
 
     private SecretKey buildSigningKey(String secret) {
-        byte[] keyBytes;
-        if (secret != null && secret.matches("^[0-9a-fA-F]{64}$")) {
-            keyBytes = HexFormat.of().parseHex(secret);
-        } else {
-            keyBytes = secret.getBytes(StandardCharsets.UTF_8);
-        }
-        return Keys.hmacShaKeyFor(keyBytes);
+        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 }
